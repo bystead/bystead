@@ -1,0 +1,59 @@
+name: Reserve PyPI (bystead-cli)
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build minimal reservation package
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkg/src/bystead_cli" "$GITHUB_WORKSPACE/dist"
+          cat > "$RUNNER_TEMP/pkg/README.md" <<'PKG_README'
+          # Bystead (`بايستيد`)
+
+          **Stands by. Acts in your stead.**
+
+          Official package namespace reservation for Bystead (`ai.bystead.app`).
+
+          - Website: https://bystead.app
+          - GitHub: https://github.com/bystead
+          PKG_README
+          sed -i 's/^          //' "$RUNNER_TEMP/pkg/README.md"
+          cat > "$RUNNER_TEMP/pkg/src/bystead_cli/__init__.py" <<'PKG_INIT'
+          """Bystead official package namespace."""
+          __version__ = "0.0.1.dev0"
+          PKG_INIT
+          sed -i 's/^          //' "$RUNNER_TEMP/pkg/src/bystead_cli/__init__.py"
+          cat > "$RUNNER_TEMP/pkg/pyproject.toml" <<'PKG_TOML'
+          [build-system]
+          requires = ["hatchling"]
+          build-backend = "hatchling.build"
+
+          [project]
+          name = "bystead-cli"
+          version = "0.0.1.dev0"
+          description = "Bystead — Stands by. Acts in your stead. (Official namespace reservation)"
+          readme = "README.md"
+          requires-python = ">=3.10"
+          license = "Apache-2.0"
+
+          [project.urls]
+          Homepage = "https://bystead.app"
+          Repository = "https://github.com/bystead/bystead"
+
+          [tool.hatch.build.targets.wheel]
+          packages = ["src/bystead_cli"]
+          PKG_TOML
+          sed -i 's/^          //' "$RUNNER_TEMP/pkg/pyproject.toml"
+          python -m pip install --upgrade pip build hatchling
+          python -m build --outdir "$GITHUB_WORKSPACE/dist" "$RUNNER_TEMP/pkg"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
